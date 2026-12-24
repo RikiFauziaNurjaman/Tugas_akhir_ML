@@ -1,13 +1,13 @@
-# Tugas Akhir Machine Learning — Replikasi Paper Sentiment Analysis
+# Tugas Akhir Machine Learning — Replikasi Paper Sentiment Analysis (SVM + PSO)
 
 Repository ini berisi implementasi **replikasi paper** untuk proyek kelompok Tugas Akhir mata kuliah Machine Learning:
 
 > **Paper Referensi:**  
-> Lilis Nur Hayati, Fitrah Yusti Randana, & Herdianti Darwis (2025).  
-> _"An In-depth Exploration of Sentiment Analysis on Hasanuddin Airport using Machine Learning Approaches"_.  
-> Jurnal RESTI (Rekayasa Sistem dan Teknologi Informasi), Vol. 9, No. 2, hlm. 195–208.  
-> DOI: https://doi.org/10.29207/resti.v9i2.6253  
-> File paper: [reference/docs/ritakomalasari,+2.+FIX+fitrah+195+-+208.pdf](reference/docs/ritakomalasari,+2.+FIX+fitrah+195+-+208.pdf)
+> Maylinna Rahayu Ningsih, Jumanto Unjung, Dwika Ananda Agustina Pertiwi, Budi Prasetiyo, & Much Aziz Muslim (2024).  
+> _"Optimized Support Vector Machine with Particle Swarm Optimization to Improve the Accuracy Amazon Sentiment Analysis Classification"_.  
+> KINETIK: Game Technology, Information System, Computer Network, Computing, Electronics, and Control, Vol. 9, No. 1, Februari 2024, hlm. 101–108.  
+> URL: https://kinetik.umm.ac.id/index.php/kinetik/article/view/1888  
+> File paper: [reference/docs/Optimized-support-vector-machine-with-particle-swarm-optimization-to-improve-the-accuracy-amazon-sentiment-analysis-classification.pdf](reference/docs/Optimized-support-vector-machine-with-particle-swarm-optimization-to-improve-the-accuracy-amazon-sentiment-analysis-classification.pdf)
 
 ---
 
@@ -27,22 +27,23 @@ Repository ini berisi implementasi **replikasi paper** untuk proyek kelompok Tug
 ```text
 Tugas_akhir_ML/
 ├── data/
-│   ├── raw/                                        # Dataset ulasan mentah (CSV)
-│   └── pre-processed/                              # Dataset hasil preprocessing (sastrawi, manual, gabungan)
+│   ├── raw/
+│   │   └── amazon_alexa.tsv                        # Dataset mentah Amazon Alexa Reviews (3.150 ulasan)
+│   └── pre-processed/                              # Dataset hasil pembersihan & text preprocessing
 ├── notebook/
 │   └── Summary.ipynb                               # Notebook ringkasan, tabel perbandingan & visualisasi dari result/*.csv
 ├── reference/
 │   └── docs/
-│       └── ritakomalasari,+2.+FIX+fitrah+195+-+208.pdf  # Paper referensi utama
+│       └── Optimized-support-vector-machine-with-particle-swarm-optimization-to-improve-the-accuracy-amazon-sentiment-analysis-classification.pdf
 ├── result/
-│   ├── *.csv                                       # Hasil evaluasi (hold-out & Stratified K-Fold CV)
-│   └── *.(joblib|md5)                              # Model tersimpan & file checksum .md5
+│   ├── *.csv                                       # Hasil evaluasi model (10-Fold CV, metrik, & perbandingan)
+│   └── *.(joblib|md5)                              # Model SVM+PSO tersimpan & file checksum .md5
 ├── src/
 │   ├── __init__.py
-│   ├── config.py                                   # Konfigurasi path, rasio split, K-Fold, & grid parameter (Tabel 2 paper)
-│   ├── preprocessing.py                            # Cleaning, case folding, normalisasi slang, Sastrawi stemming, stopword, tokenisasi
-│   ├── train.py                                    # TF-IDF, SMOTE vs Non-SMOTE, tuning & simpan model SVM, Naive Bayes, KNN
-│   └── evaluate.py                                 # Hitung Accuracy, Precision, Recall, F1-Score, Confusion Matrix -> result/*.csv
+│   ├── config.py                                   # Konfigurasi path, kolom dataset, parameter CV & PSO-SVM
+│   ├── preprocessing.py                            # Lowercase, cleaning (HTML/URL/simbol), stopword removal, lemmatization
+│   ├── train.py                                    # Ekstraksi fitur TF-IDF & pelatihan SVM dengan optimasi PSO
+│   └── evaluate.py                                 # 10-Fold Cross-Validation, Confusion Matrix, & ekspor ke result/*.csv
 ├── .gitignore
 ├── requirements.txt
 └── README.md
@@ -50,31 +51,37 @@ Tugas_akhir_ML/
 
 ---
 
+## Dataset
+
+- **Nama Dataset:** Amazon Alexa Reviews (`data/raw/amazon_alexa.tsv`)
+- **Sumber:** Kaggle — https://www.kaggle.com/datasets/sid321axn/amazon-alexa-reviews
+- **Jumlah Data:** 3.150 ulasan pelanggan produk Amazon Alexa berbahasa Inggris
+- **Kolom Utama:**
+  - `rating`: nilai bintang ulasan (1–5)
+  - `date`: tanggal ulasan
+  - `variation`: varian produk Amazon Alexa (Echo, Echo Dot, Fire Stick, dll.)
+  - `verified_reviews`: teks ulasan pengguna
+  - `feedback`: label sentimen biner (`0` = negatif, `1` = positif)
+
+---
+
 ## Ringkasan Metodologi Replikasi
 
-Mengikuti alur penelitian pada paper referensi:
+Mengikuti alur penelitian pada paper referensi (Section 2 & 3):
 
-1. **Data Collection & Manual Labeling (`data/raw/`)**  
-   Ulasan pengguna (sentimen **positif** dan **negatif**) disimpan dalam format `.csv` di `data/raw/`.
-2. **Text Preprocessing (`src/preprocessing.py` -> `data/pre-processed/`)**
-   - Cleaning (hapus simbol, angka, emoji) & Case Folding
-   - Normalisasi kata tidak baku (kamus slangword)
-   - Stemming Bahasa Indonesia menggunakan `PySastrawi`
-   - Filtering & Stopword Removal dalam 3 skenario: `sastrawi`, `manual`, dan `sastrawi_manual` (mempertahankan kata penting penentu sentimen seperti `"tidak"`, `"baik"`, `"sangat"`)
-   - Tokenization (unigram)
-3. **Feature Extraction & Balancing (`src/train.py`)**
-   - Ekstraksi fitur teks menggunakan **TF-IDF**
-   - Perbandingan eksperimen **dengan SMOTE** dan **tanpa balancing (Non-SMOTE)**
-4. **Skenario Splitting & Validasi (`src/config.py`)**
-   - **Hold-out Split (Train:Val:Test):** `50:25:25`, `60:20:20`, `70:20:10`
-   - **Stratified K-Fold Cross-Validation:** `k = 4`, `k = 5`, `k = 10`
-5. **Model & Hyperparameter Tuning (Tabel 2 Paper)**
-   - **SVM (Linear Kernel):** `C` ∈ `{0.0001, 0.001, 0.01, 0.1, 1, 10, 100, 1000, 10000}`
-   - **Multinomial Naive Bayes:** `alpha` ∈ `{0.0001, 0.001, 0.01, 0.1, 0.5, 1.0, 5.0, 10.0}`
-   - **K-Nearest Neighbor (Euclidean):** `n_neighbors` ∈ `{1, 2, ..., 31}`
-6. **Evaluasi & Ringkasan (`src/evaluate.py` -> `result/*.csv` -> `notebook/Summary.ipynb`)**
-   - Metrik: **Accuracy, Precision, Recall, F1-Score**, dan **Confusion Matrix**
-   - Hasil seluruh skenario diekspor ke `result/*.csv` dan dianalisis di `notebook/Summary.ipynb`.
+1. **Text Preprocessing (`src/preprocessing.py` -> `data/pre-processed/`)**
+   - **Lowercase (Case Folding):** mengubah seluruh teks menjadi huruf kecil.
+   - **Text Cleaning:** menghapus tag HTML, URL, angka, dan karakter khusus/simbol.
+   - **Stopwords Removal:** menghapus kata umum berbahasa Inggris yang kurang bermakna.
+   - **Lemmatization & Tokenization:** mengubah kata ke bentuk dasar dan memecah teks menjadi token.
+2. **Feature Extraction (`src/train.py`)**
+   - Ekstraksi dan pembobotan fitur teks menggunakan **TF-IDF** (*Term Frequency–Inverse Document Frequency*).
+3. **Modeling & Optimization (`src/train.py`)**
+   - Klasifikasi sentimen menggunakan **Support Vector Machine (SVM)** yang dioptimasi dengan **Particle Swarm Optimization (PSO)** untuk mencari kombinasi hyperparameter terbaik (pada paper diperoleh parameter optimal `C = 10.0` dan `gamma = 0.186`).
+4. **Validasi & Evaluasi (`src/evaluate.py` -> `result/*.csv` -> `notebook/Summary.ipynb`)**
+   - Validasi model menggunakan **10-Fold Cross-Validation**.
+   - Evaluasi performa menggunakan **Confusion Matrix**, **Accuracy**, **Precision**, **Recall**, dan **F1-Score**.
+   - Visualisasi **Word Cloud** (ulasan positif & negatif) serta grafik hasil optimasi di `notebook/Summary.ipynb`.
 
 ---
 
@@ -121,10 +128,13 @@ jupyter notebook notebook/Summary.ipynb
 
 ---
 
-## Target Pembanding (Hasil Paper Referensi)
+## Target Pembanding (Tabel 3 Paper Referensi)
 
-| Algoritma                           | Best F1-Score pada Paper |
-| :---------------------------------- | :----------------------: |
-| Support Vector Machine (SVM Linear) |          98.4%           |
-| Multinomial Naive Bayes             |          93.9%           |
-| K-Nearest Neighbor (KNN Euclidean)  |          92.0%           |
+| Metode / Algoritma | Accuracy (%) |
+| :--- | :---: |
+| **SVM + PSO *(Proposed Method)*** | **94.92%** |
+| Multilayer Perceptron (MLP) | 88.00% |
+| GloVe & Word2Vec + CNN | 84.87% |
+| Naive Bayes + Chi Square + TF-IDF | 83.00% |
+| VADER Sentiment + SVM | 80.00% |
+| SVM (tanpa optimasi) | 59.00% |
